@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Free Salon QR Queue</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 520px; margin: 24px auto; padding: 16px; background: #f6f7fb; }
+    .card { background: #fff; padding: 16px; border-radius: 12px; margin-bottom: 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+    input, select, button { width: 100%; padding: 10px; margin-top: 8px; border-radius: 8px; border: 1px solid #ccc; font-size: 15px; }
+    button { background: #111827; color: #fff; border: none; cursor: pointer; font-weight: bold; }
+    .row { display: flex; gap: 8px; }
+    .token { padding: 10px; border: 1px solid #e5e7eb; border-radius: 8px; margin-top: 8px; display: flex; justify-content: space-between; }
+    #qrcode { display: flex; justify-content: center; margin-top: 12px; }
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <h3>Step 1: Free Shop QR Generate करें</h3>
+    <input id="salonName" value="Royal Salon - Demo" placeholder="सैलून का नाम" />
+    <button onclick="makeQR()">QR कोड बनाएं</button>
+    <div id="qrcode"></div>
+    <p id="qrUrl" style="font-size:12px; color:#555; word-break:break-all;"></p>
+  </div>
+
+  <div class="card">
+    <h3>Step 2: लाइन में जुड़ें (Customer View)</h3>
+    <input id="custName" placeholder="ग्राहक का नाम" />
+    <select id="service">
+      <option value="Haircut">Haircut</option>
+      <option value="Shave / Beard">Shave / Beard</option>
+      <option value="Combo">Combo</option>
+    </select>
+    <button onclick="joinQueue()">Join Queue (टोकन लें)</button>
+  </div>
+
+  <div class="card">
+    <h3>Step 3: Live Queue (Barber View)</h3>
+    <div><strong>Now Serving:</strong> <span id="serving">-</span></div>
+    <div class="row">
+      <button onclick="callNext()">Call Next</button>
+      <button onclick="resetDay()" style="background:#dc2626;">Reset Day</button>
+    </div>
+    <div id="queueList"></div>
+  </div>
+
+  <script>
+    const KEY = "salon_free_queue_v1";
+    let state = JSON.parse(localStorage.getItem(KEY)) || { counter: 0, serving: null, list: [] };
+
+    function save() {
+      localStorage.setItem(KEY, JSON.stringify(state));
+      render();
+    }
+
+    function makeQR() {
+      const name = encodeURIComponent(document.getElementById("salonName").value.trim() || "Salon");
+      const url = `${location.origin}${location.pathname}?salon=${name}`;
+      const box = document.getElementById("qrcode");
+      box.innerHTML = "";
+      new QRCode(box, { text: url, width: 180, height: 180 });
+      document.getElementById("qrUrl").innerText = url;
+    }
+
+    function joinQueue() {
+      const name = document.getElementById("custName").value.trim();
+      const service = document.getElementById("service").value;
+      if (!name) return alert("नाम डालें");
+      state.counter += 1;
+      state.list.push({ token: "T-" + state.counter, name, service });
+      document.getElementById("custName").value = "";
+      save();
+    }
+
+    function callNext() {
+      if (state.list.length === 0) {
+        state.serving = null;
+      } else {
+        state.serving = state.list.shift();
+      }
+      save();
+    }
+
+    function resetDay() {
+      state = { counter: 0, serving: null, list: [] };
+      save();
+    }
+
+    function render() {
+      document.getElementById("serving").innerText =
+        state.serving ? `${state.serving.token} (${state.serving.name})` : "कोई नहीं";
+      const listEl = document.getElementById("queueList");
+      listEl.innerHTML = state.list.map((item, i) =>
+        `<div class="token"><span>#${i + 1} <strong>${item.token}</strong> - ${item.name}</span><span>${item.service}</span></div>`
+      ).join("") || "<p style='color:#777;'>लाइन खाली है</p>";
+    }
+
+    makeQR();
+    render();
+  </script>
+</body>
+</html>
